@@ -6,7 +6,13 @@
 
 [Chart35](https://chart35.com) is an offline-first, end-to-end-encrypted charting app for the Creighton Model FertilityCare™ System (CrMS). It runs as a web/PWA, as native iOS and watchOS apps, and as a native Android app, all sharing one charting engine and one zero-knowledge sync layer. Daily observations - bleeding, mucus, peak day, intercourse - become the classic 35-column Creighton chart with auto-computed stamps, a monthly calendar, and cycle-trend insights.
 
-This is a public showcase of the architecture and engineering. The application source is private. The web client is also published, in full, under the AGPL as **[Chart35Client](https://github.com/JacobStephens2/Chart35Client)** so the privacy-critical code anyone runs in a browser stays auditable.
+This is a public showcase of the architecture and engineering - not a source mirror. The full application (web, native shells, sync API) stays private. What *is* public and maintained:
+
+- **This repo** - architecture, privacy model, screenshots, and links into the production stack
+- **Extracted packages** Chart35 dogfoods in production ([below](#published-primitives))
+- **[Case study](https://stephens.page/blog/a-privacy-first-fertility-chart-encrypted-on-your-device/)** on stephens.page (narrative + diagrams)
+
+An older AGPL web-client snapshot, **[Chart35Client](https://github.com/JacobStephens2/Chart35Client)**, remains on GitHub as an archive for historical audit. It is not the live deploy path and is no longer updated.
 
 ## Why it exists
 
@@ -52,22 +58,25 @@ The web client's crypto and Stripe webhook verification are not one-off helpers 
 
 TypeScript releases publish to npm via GitHub Actions with [OIDC Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) (provenance on every version, no long-lived npm token).
 
-## Project layout
+## Product shape (private monorepo)
+
+The directories below live in private repositories, not in this showcase. They are listed so the multi-surface design is readable without opening private code.
 
 ```
-web/        TypeScript SPA — chart/calendar/insights views, Dexie store, crypto + sync services
-apple/      SwiftUI + SwiftData app with a watchOS companion (CryptoKit)
-android/    Kotlin/Jetpack Compose app — one CrMS engine port, Material 3 theming
-server/     Node + Express + SQLite sync API (private)
+web/        TypeScript SPA - chart/calendar/insights, Dexie, crypto + sync (uses webcrypto-envelope)
+apple/      SwiftUI + SwiftData app with watchOS companion (CryptoKit)
+android/    Kotlin / Jetpack Compose - CrMS engine port, Material 3
+server/     Node + Express + SQLite sync + Stripe billing (uses webhook-verify)
 ```
 
-## Build phases
+## Build phases (shipped)
 
-| Phase | Scope |
-| --- | --- |
-| v1 | Web/PWA daily driver: Dexie store, the CrMS engine, the 35-column chart, calendar, JSON/CSV export. Fully offline. |
-| v2 | Accounts + end-to-end-encrypted sync, provider-share links, in-app account deletion that wipes server and device in one transaction. |
-| v3 | Native reach: SwiftUI iOS/watchOS app and a native Kotlin/Compose Android app, both sharing the engine and wire format. |
+| Phase | Scope | Status |
+| --- | --- | --- |
+| v1 | Web/PWA daily driver: Dexie store, CrMS engine, 35-column chart, calendar, export. Fully offline. | Shipped |
+| v2 | Accounts, E2E-encrypted sync, provider-share links, account deletion. | Shipped |
+| v3 | Native iOS/watchOS and Android, shared engine and wire format. | Shipped (App Store / Play / TestFlight) |
+| v4 | Chart35 Sync billing (Stripe Checkout, entitlements, webhook verification via the published package). | Shipped on web; store billing paths continue to evolve |
 
 ## Screenshots
 
@@ -80,10 +89,22 @@ server/     Node + Express + SQLite sync API (private)
 
 ## Status
 
-Built and running at [chart35.com](https://chart35.com), with native iOS/watchOS and Android apps. The full source is kept private; the AGPL **[Chart35Client](https://github.com/JacobStephens2/Chart35Client)** mirror keeps the in-browser code auditable. The crypto and webhook packages above are the public, dogfooded slices of that production path. Questions or interest: open an issue here, or reach me at jacob@stephens.page.
+Live at [chart35.com](https://chart35.com), with native iOS/watchOS and Android clients and optional paid Chart35 Sync. Users arrive via organic search as well as the stores.
+
+**Public entry points for hiring / audit:**
+
+| Surface | Role |
+| --- | --- |
+| This repository | Architecture + privacy narrative + screenshots |
+| [stephens.page case study](https://stephens.page/blog/a-privacy-first-fertility-chart-encrypted-on-your-device/) | Long-form writeup |
+| [`@stephenspage/webcrypto-envelope`](https://www.npmjs.com/package/@stephenspage/webcrypto-envelope) | Production web E2E crypto primitive |
+| [`@stephenspage/webhook-verify`](https://www.npmjs.com/package/@stephenspage/webhook-verify) | Production Stripe webhook verification |
+| [Chart35Client](https://github.com/JacobStephens2/Chart35Client) (archived) | Historical AGPL web snapshot - not current |
+
+Questions or interest: open an issue here, or email jacob@stephens.page.
 
 ---
 
-(c) 2026 Jacob Stephens. The Chart35 name, application, and source are proprietary. This repository documents the project; it does not grant a license to the application or its code. The separately linked Chart35Client web mirror is AGPL-3.0-or-later.
+(c) 2026 Jacob Stephens. The Chart35 name, application, and source are proprietary. This repository documents the project; it does not grant a license to the application or its code. Chart35Client, where still available as an archive, was published under AGPL-3.0-or-later.
 
 The Creighton Model FertilityCare™ System is a trademark of FertilityCare Centers of America, used here descriptively only. Chart35 is an independent project and is not affiliated with, endorsed by, or sponsored by FertilityCare Centers of America, Creighton University, or the Saint Paul VI Institute.
