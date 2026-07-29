@@ -20,7 +20,8 @@ CrMS charting is health data of the most sensitive kind, and most apps in this s
 | iOS / watchOS | SwiftUI, SwiftData, CryptoKit |
 | Android | Kotlin, Jetpack Compose, Material 3 |
 | Sync server | Node, Express, SQLite (private) |
-| Cryptography | PBKDF2-HMAC-SHA256 (600k) -> AES-256-GCM, byte-compatible across all three clients |
+| Cryptography | PBKDF2-HMAC-SHA256 (600k) → AES-256-GCM; web client uses [`@stephenspage/webcrypto-envelope`](https://www.npmjs.com/package/@stephenspage/webcrypto-envelope); byte-compatible across TS / Swift / Kotlin |
+| Billing webhooks | Stripe Checkout + [`@stephenspage/webhook-verify`](https://www.npmjs.com/package/@stephenspage/webhook-verify) for signature checks |
 | Hosting | Apache reverse proxy, Let's Encrypt TLS |
 
 ## Architecture at a glance
@@ -37,6 +38,19 @@ base64(iv) : base64(tag) : base64(ciphertext)
 ```
 
 The key is derived from the account passphrase with PBKDF2-HMAC-SHA256 at 600,000 iterations; payloads are sealed with AES-256-GCM using a 12-byte IV and a 128-bit auth tag. The PBKDF2 step is implemented over the same HMAC primitive on each platform (rather than each language's convenience wrapper) specifically so the derived bytes match across WebCrypto, CryptoKit, and the JVM - the cross-platform byte-compatibility is unit-tested against RFC 6070 vectors.
+
+## Published primitives
+
+The web client's crypto and Stripe webhook verification are not one-off helpers left inside the app. They were extracted into small, dependency-free packages that Chart35 still runs in production, so the same code path is public, versioned, and reusable.
+
+| Concern | Package | Notes |
+| --- | --- | --- |
+| Password vault + AES-256-GCM envelope + zero-knowledge `seal`/`open` | [`@stephenspage/webcrypto-envelope`](https://www.npmjs.com/package/@stephenspage/webcrypto-envelope) ([repo](https://github.com/JacobStephens2/webcrypto-envelope)) | Powers Chart35's E2E sync and provider-share fragment keys on web. Wire format is the `iv:tag:ciphertext` string above. |
+| Wire-compatible Go twin | [`webcrypto-envelope-go`](https://pkg.go.dev/github.com/JacobStephens2/webcrypto-envelope-go) | Same envelopes open in either language; cross-language fixtures live in both test suites. |
+| HMAC webhook verifiers (Stripe / GitHub / Twilio / Mandrill) | [`@stephenspage/webhook-verify`](https://www.npmjs.com/package/@stephenspage/webhook-verify) ([repo](https://github.com/JacobStephens2/webhook-verify)) | Chart35's billing API verifies `Stripe-Signature` with `constructStripeEvent` rather than only the Stripe SDK helper. |
+| Go twin | [`webhook-verify-go`](https://pkg.go.dev/github.com/JacobStephens2/webhook-verify-go) | Parity vectors shared with the TypeScript package. |
+
+TypeScript releases publish to npm via GitHub Actions with [OIDC Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) (provenance on every version, no long-lived npm token).
 
 ## Project layout
 
@@ -66,7 +80,7 @@ server/     Node + Express + SQLite sync API (private)
 
 ## Status
 
-Built and running at [chart35.com](https://chart35.com), with native iOS/watchOS and Android apps. The full source is kept private; the AGPL **[Chart35Client](https://github.com/JacobStephens2/Chart35Client)** mirror keeps the in-browser code auditable. Questions or interest: open an issue here, or reach me at jacob@stephens.page.
+Built and running at [chart35.com](https://chart35.com), with native iOS/watchOS and Android apps. The full source is kept private; the AGPL **[Chart35Client](https://github.com/JacobStephens2/Chart35Client)** mirror keeps the in-browser code auditable. The crypto and webhook packages above are the public, dogfooded slices of that production path. Questions or interest: open an issue here, or reach me at jacob@stephens.page.
 
 ---
 
